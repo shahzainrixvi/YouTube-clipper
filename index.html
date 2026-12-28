@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ur">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YouTube Clipper — Link paste karo, clip download karo</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#0f0f12;color:#f2f2f2;margin:0;display:flex;justify-content:center;padding:24px 16px}
+  .card{width:100%;max-width:560px}
+  h1{font-size:28px;margin:8px 0 4px}
+  p.sub{color:#aaa;margin:0 0 20px}
+  label{display:block;margin:16px 0 6px;font-weight:600}
+  input,select{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #333;background:#1a1a20;color:#fff;font-size:16px}
+  .row{display:flex;gap:12px}.row>div{flex:1}
+  button{width:100%;margin-top:20px;padding:14px;border:0;border-radius:10px;background:#e62117;color:#fff;font-size:17px;font-weight:700;cursor:pointer}
+  #info{margin-top:16px;display:none}
+  #info img{width:100%;border-radius:12px}
+  #msg{margin-top:14px;color:#ffb3ae;min-height:20px}
+  .hint{color:#888;font-size:13px;margin-top:4px}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>✂️ YouTube Clipper</h1>
+  <p class="sub">Link paste karo, start aur end time do, clip download ho jayega.</p>
+  <label>1. YouTube link</label>
+  <input id="url" type="url" placeholder="https://www.youtube.com/watch?v=...">
+  <button id="check" type="button" style="background:#26262e">Video check karo</button>
+  <div id="info">
+    <img id="thumb" alt="">
+    <p id="title" style="font-weight:700;margin:10px 0 0"></p>
+    <p id="dur" class="hint"></p>
+  </div>
+  <div class="row">
+    <div><label>2. Start time</label><input id="start" placeholder="0:30"></div>
+    <div><label>3. End time</label><input id="end" placeholder="1:45"></div>
+  </div>
+  <p class="hint">Time is tarah likho: 0:30 matlab 30 second, 1:45 matlab 1 minute 45 second, 1:02:03 matlab 1 ghanta 2 minute 3 second.</p>
+  <label>Quality</label>
+  <select id="quality">
+    <option value="360">360p (fast, choti file)</option>
+    <option value="720" selected>720p (recommended)</option>
+    <option value="1080">1080p (slow, bari file)</option>
+  </select>
+  <button id="go" type="button">⬇️ Clip download karo</button>
+  <p id="msg"></p>
+  <p class="hint">Sirf wohi videos clip karein jo aapki apni hain ya jin ki permission hai. Ek clip zyada se zyada 15 minute ka ho sakta hai.</p>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+function fmt(s){s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+":":"")+String(m).padStart(h?2:1,"0")+":"+String(x).padStart(2,"0");}
+$("check").onclick = async () => {
+  $("msg").textContent = "Video check ho rahi hai...";
+  const r = await fetch("/api/info",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:$("url").value.trim()})});
+  const d = await r.json();
+  if(!r.ok){$("msg").textContent=d.error;$("info").style.display="none";return;}
+  $("msg").textContent=""; $("thumb").src=d.thumbnail||""; $("title").textContent=d.title||"";
+  $("dur").textContent="Poori video: "+fmt(d.duration||0)+" — is ke andar ka start/end time dein.";
+  $("info").style.display="block";
+};
+$("go").onclick = () => {
+  const url=$("url").value.trim(), start=$("start").value.trim(), end=$("end").value.trim();
+  if(!url||!start||!end){$("msg").textContent="Link, start time aur end time — teeno dein.";return;}
+  $("msg").textContent="Clip ban raha hai, thora wait karein... download khud shuru ho jayega.";
+  window.location = "/clip?url="+encodeURIComponent(url)+"&start="+encodeURIComponent(start)+"&end="+encodeURIComponent(end)+"&quality="+$("quality").value;
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: yt-clipper
+    env: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
