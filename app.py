@@ -45,6 +45,20 @@ def allow_netlify_frontend(resp):
     return resp
 
 
+# YouTube aksar server (Railway/Render) ke IP ko "bot" keh ke rok deta hai.
+# Pehle normal tareeqa (full quality), phir TV client — TV client aksar
+# bot-check se nikal jata hai lekin sirf 360p deta hai. TV client ke liye
+# deno + yt-dlp-ejs chahiye (Dockerfile/requirements mein hain).
+PLAYER_CLIENTS = [[], ["tv"]]
+
+
+def client_opts(base: dict, clients) -> dict:
+    opts = dict(base)
+    if clients:
+        opts["extractor_args"] = {"youtube": {"player_client": clients}}
+    return opts
+
+
 def is_youtube_url(url: str) -> bool:
     return bool(re.match(
         r"^https?://(www\.|m\.|music\.)?(youtube\.com|youtu\.be)/", url or ""))
@@ -84,12 +98,17 @@ def info():
     url = (data.get("url") or "").strip()
     if not is_youtube_url(url):
         return jsonify({"error": "Sahi YouTube link paste karein."}), 400
-    try:
-        with YoutubeDL({"quiet": True, "noplaylist": True,
-                        "skip_download": True}) as ydl:
-            meta = ydl.extract_info(url, download=False)
-    except Exception as e:
-        return jsonify({"error": f"Video nahi mili: {e}"}), 400
+    base = {"quiet": True, "noplaylist": True, "skip_download": True}
+    meta, last_err = None, None
+    for clients in PLAYER_CLIENTS:
+        try:
+            with YoutubeDL(client_opts(base, clients)) as ydl:
+                meta = ydl.extract_info(url, download=False)
+            break
+        except Exception as e:
+            last_err = e
+    if meta is None:
+        return jsonify({"error": f"Video nahi mili: {last_err}"}), 400
     return jsonify({
         "title": meta.get("title"),
         "duration": meta.get("duration"),
@@ -127,16 +146,20 @@ def clip():
         "force_keyframes_at_cuts": True,
         "merge_output_format": "mp4",
     }
-    try:
-        with YoutubeDL(opts) as ydl:
-            ydl.download([url])
-    except Exception as e:
-        return f"Clip nahi ban saka: {e}", 400
-
-    files = [os.path.join(tmpdir, f) for f in os.listdir(tmpdir)
-             if f.endswith(".mp4")]
+    files, last_err = [], None
+    for clients in PLAYER_CLIENTS:
+        try:
+            with YoutubeDL(client_opts(opts, clients)) as ydl:
+                ydl.download([url])
+        except Exception as e:
+            last_err = e
+            continue
+        files = [os.path.join(tmpdir, f) for f in os.listdir(tmpdir)
+                 if f.endswith(".mp4")]
+        if files:
+            break
     if not files:
-        return "Clip nahi ban saka, dobara try karein.", 400
+        return f"Clip nahi ban saka: {last_err}", 400
     return send_file(files[0], as_attachment=True,
                      download_name="youtube-clip.mp4",
                      mimetype="video/mp4")
