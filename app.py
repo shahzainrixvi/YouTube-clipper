@@ -52,8 +52,29 @@ def allow_netlify_frontend(resp):
 PLAYER_CLIENTS = [[], ["tv"]]
 
 
+def _cookie_file():
+    """Railway Variables mein YT_COOKIES (cookies.txt ka content) diya ho to
+    usay file bana ke yt-dlp ko do. Cookies kabhi GitHub/chat mein mat daalo."""
+    content = os.environ.get("YT_COOKIES", "").strip()
+    if not content:
+        return None
+    path = os.path.join(tempfile.gettempdir(), "yt-cookies.txt")
+    with open(path, "w") as f:
+        f.write(content)
+    return path
+
+
 def client_opts(base: dict, clients) -> dict:
     opts = dict(base)
+    # Chrome jaisa browser ban ke request bhejo — bot-check kam lagta hai.
+    try:
+        from yt_dlp.networking.impersonate import ImpersonateTarget
+        opts["impersonate"] = ImpersonateTarget("chrome")
+    except Exception:
+        pass
+    cookies = _cookie_file()
+    if cookies:
+        opts["cookiefile"] = cookies
     if clients:
         opts["extractor_args"] = {"youtube": {"player_client": clients}}
     return opts
